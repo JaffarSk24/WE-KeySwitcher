@@ -83,10 +83,16 @@ public enum TextTools {
 
     /// Decides direction for converting an arbitrary piece of text.
     /// Returns (source, target).
-    public static func direction(of text: String, lastLatin: LayoutKind, available: Set<LayoutKind> = Set(LayoutKind.allCases)) -> (LayoutKind, LayoutKind) {
+    /// `current` is the layout on now: text without letters (a lone `"` or
+    /// `„`) gives no hint, so it is taken as typed in that layout.
+    public static func direction(of text: String, lastLatin: LayoutKind, available: Set<LayoutKind> = Set(LayoutKind.allCases),
+                                 current: LayoutKind? = nil) -> (LayoutKind, LayoutKind) {
         let latin: LayoutKind = lastLatin.isLatin && available.contains(lastLatin) ? lastLatin : .us
         let cyr = text.filter(isCyrillic).count
         let lat = text.filter(isLatinLetter).count
+        if cyr == 0 && lat == 0, let current, available.contains(current) {
+            return current == .ru ? (.ru, latin) : (current, .ru)
+        }
         if cyr > lat { return (.ru, latin) }
         if available.contains(.sk), text.contains(where: { slovakOnly.contains($0) }) { return (.sk, .ru) }
         return (latin, .ru)

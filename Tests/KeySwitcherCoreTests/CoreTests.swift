@@ -87,6 +87,13 @@ enum Fixture {
         #expect(!Versions.isNewer("1.1.0", than: "1.2.0"))
     }
 
+    @Test func directionOfTextWithoutLetters() {
+        #expect(TextTools.direction(of: "„", lastLatin: .us, current: .ru) == (.ru, .us))
+        #expect(TextTools.direction(of: "\"", lastLatin: .sk, current: .ru) == (.ru, .sk))
+        #expect(TextTools.direction(of: "@", lastLatin: .us, current: .us) == (.us, .ru))
+        #expect(Fixture.layouts.convert("„", from: .ru, to: .us) == "@")
+    }
+
     @Test func direction() {
         #expect(TextTools.direction(of: "привет мир", lastLatin: .sk) == (.ru, .sk))
         #expect(TextTools.direction(of: "hello", lastLatin: .us) == (.us, .ru))

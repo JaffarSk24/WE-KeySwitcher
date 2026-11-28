@@ -512,6 +512,29 @@ final class KeyboardMonitor {
         if case .convert(let n, let t) = previous { count = n + 1; target = t }
         let words = wordRanges()
         guard !words.isEmpty else {
+            // Only punctuation typed since the last caret move (a lone " that
+            // the app may have turned into „): convert those keys themselves,
+            // which needs nothing from the application.
+            var start = items.count
+            while start > 0, !items[start - 1].isWord, items[start - 1].text != " " { start -= 1 }
+            if start < items.count {
+                let t: LayoutKind = items[start].layout == .ru ? latinTarget : .ru
+                let region = start..<items.count
+                let oldCount = items[region].map(\.text).joined().count
+                var newText = ""
+                for i in region {
+                    let r = layouts[t].character(for: items[i].stroke)
+                    items[i].text = r.isEmpty ? items[i].text : r
+                    items[i].layout = t
+                    items[i].settled = true
+                    newText += items[i].text
+                }
+                Typist.post(Typist.replacementEvents(deleting: oldCount, typing: newText), proxy: proxy)
+                switchLayout(to: t)
+                // A second press converts them back.
+                lastAction = .none
+                return
+            }
             if count == 1 { Task { await self.transformSelection(caseOnly: false) } }
             return
         }
@@ -579,7 +602,8 @@ final class KeyboardMonitor {
 
     private func convert(_ text: String, caseOnly: Bool) -> (String, LayoutKind?) {
         if caseOnly { return (TextTools.invertCase(text), nil) }
-        let (src, dst) = TextTools.direction(of: text, lastLatin: latinTarget, available: Set(layouts.layouts.keys))
+        let (src, dst) = TextTools.direction(of: text, lastLatin: latinTarget, available: Set(layouts.layouts.keys),
+                                             current: inputs.current)
         return (layouts.convert(text, from: src, to: dst), dst)
     }
 
