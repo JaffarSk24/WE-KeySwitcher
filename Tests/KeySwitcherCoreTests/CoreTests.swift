@@ -29,6 +29,17 @@ enum Fixture {
         #expect(l.convert("j,]trn", from: .us, to: .ru) == "объект")
     }
 
+    @Test func typographicQuotesConvertAsTheirKey() {
+        let l = Fixture.layouts
+        // Shift+2 in Russian types ", which apps turn into „ or “ or «.
+        #expect(l.convert("кщсскуфеу„пьфшдюсщь", from: .ru, to: .us) == "roccreate@gmail.com")
+        #expect(l.convert("кщсскуфеу“пьфшдюсщь", from: .ru, to: .us) == "roccreate@gmail.com")
+        #expect(l.convert("тфьу«ьфшдюсщь", from: .ru, to: .us) == "name@mail.com")
+        #expect(l.convert("кщсскуфеу\"пьфшдюсщь", from: .ru, to: .us) == "roccreate@gmail.com")
+        // And back: @ is Shift+2, which is " in Russian.
+        #expect(l.convert("roccreate@gmail.com", from: .us, to: .ru) == "кщсскуфеу\"пьфшдюсщь")
+    }
+
     @Test func slovakDeadKeysAndNumberRow() {
         let sk = Fixture.layouts[.sk]
         let strokes = sk.strokes(for: "ďakujem, môžem ó")!

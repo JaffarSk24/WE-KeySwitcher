@@ -97,6 +97,24 @@ func type(_ text: String, as intended: LayoutKind) {
     pause(150)
 }
 
+/// Puts text in as characters (no keys), like an app's automatic substitution.
+func insertText(_ text: String) {
+    for ch in text {
+        let units = Array(String(ch).utf16)
+        for down in [true, false] {
+            // Posted at the session level and marked like WE KeySwitcher's own
+            // events, so the app under test does not take them for typing.
+            let e = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down)!
+            e.flags = []
+            e.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+            e.setIntegerValueField(.eventSourceUserData, value: 0x5745_4B53)
+            e.post(tap: .cgSessionEventTap)
+            pause(12)
+        }
+    }
+    pause(150)
+}
+
 func focusedValue() -> String {
     let sys = AXUIElementCreateSystemWide()
     var v: CFTypeRef?
@@ -133,6 +151,24 @@ func setAuto(_ on: Bool) { defaultsWrite("autoSwitch", on) }
 // Undo tests below must not teach the app anything.
 defaultsWrite("learnFromUndo", false)
 
+func quoteTests() {
+    // 12b. Typographic quotes left by automatic substitution convert as the key
+    // that typed them: „ (the Russian Shift+2) becomes @.
+    for quote in ["„", "“", "«"] {
+        select(.ru); insertText("кщсскуфеу" + quote + "пьфшдюсщь")
+        key(UInt16(kVK_ANSI_A), flags: .maskCommand); pause(150)
+        option()
+        check("selection with \(quote) converted", "roccreate@gmail.com", layout: .us)
+        key(UInt16(kVK_RightArrow)); clear()
+    }
+    // Without a selection: the word before the caret, the same way.
+    select(.ru); insertText("кщсскуфеу„пьфшдюсщь")
+    key(UInt16(kVK_LeftArrow)); key(UInt16(kVK_RightArrow))
+    option()
+    check("word before caret with „ converted", "roccreate@gmail.com", layout: .us)
+    clear()
+}
+
 // Open a plain text document in TextEdit.
 let dir = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : NSTemporaryDirectory())
 let file = dir.appendingPathComponent("keyswitcher-e2e.txt")
@@ -145,6 +181,12 @@ NSWorkspace.shared.open([file], withApplicationAt: te, configuration: cfg) { _, 
 sem.wait()
 pause(2500)
 clear()
+if CommandLine.arguments.contains("--quotes") {
+    quoteTests()
+    print("\n\(passed) passed, \(failed) failed")
+    defaultsWrite("learnFromUndo", true)
+    exit(failed == 0 ? 0 : 1)
+}
 
 // 1. Russian typed in the U.S. layout switches at the space.
 select(.us); type("привет ", as: .ru)
@@ -249,6 +291,8 @@ key(UInt16(kVK_ANSI_A), flags: .maskCommand); pause(150)
 option()
 check("selection converted", "руддщ цщкдв", layout: .ru)
 key(UInt16(kVK_RightArrow)); clear()
+
+quoteTests()
 
 // 13. Option alone after clicking away: word before the caret.
 setAuto(false)

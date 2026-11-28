@@ -261,7 +261,10 @@ public final class LayoutSet: @unchecked Sendable {
         let src = self[from], dst = self[to]
         var out = ""
         for ch in text {
-            if let seq = src.strokes(for: ch) {
+            // Applications replace typed quotes with typographic ones ("
+            // becomes „ or “ or « as you type); such a character is converted
+            // as the key that typed it, so „ from the Russian Shift+2 is @.
+            if let seq = src.strokes(for: ch) ?? Self.typedForm[ch].flatMap({ src.strokes(for: $0) }) {
                 let r = dst.translate(seq)
                 out += r.isEmpty ? String(ch) : r
             } else {
@@ -270,4 +273,11 @@ public final class LayoutSet: @unchecked Sendable {
         }
         return out
     }
+
+    /// Characters put in by automatic text substitution, and the character the
+    /// key itself typed.
+    static let typedForm: [Character: Character] = [
+        "„": "\"", "“": "\"", "”": "\"", "«": "\"", "»": "\"", "‟": "\"",
+        "‚": "'", "‘": "'", "’": "'", "‹": "'", "›": "'",
+    ]
 }
