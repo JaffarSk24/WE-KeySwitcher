@@ -511,30 +511,32 @@ final class KeyboardMonitor {
         var target: LayoutKind?
         if case .convert(let n, let t) = previous { count = n + 1; target = t }
         let words = wordRanges()
-        guard !words.isEmpty else {
-            // Only punctuation typed since the last caret move (a lone " that
-            // the app may have turned into „): convert those keys themselves,
-            // which needs nothing from the application.
-            var start = items.count
-            while start > 0, !items[start - 1].isWord, items[start - 1].text != " " { start -= 1 }
-            if start < items.count {
-                let t: LayoutKind = items[start].layout == .ru ? latinTarget : .ru
-                let region = start..<items.count
-                let oldCount = items[region].map(\.text).joined().count
-                var newText = ""
-                for i in region {
-                    let r = layouts[t].character(for: items[i].stroke)
-                    items[i].text = r.isEmpty ? items[i].text : r
-                    items[i].layout = t
-                    items[i].settled = true
-                    newText += items[i].text
-                }
-                Typist.post(Typist.replacementEvents(deleting: oldCount, typing: newText), proxy: proxy)
-                switchLayout(to: t)
-                // A second press converts them back.
-                lastAction = .none
-                return
+        // Punctuation typed on its own after a space (or with nothing before
+        // it), such as the " in "на "": only those keys are converted, from
+        // the keys themselves, so the app may already show „ instead of ".
+        // Punctuation stuck to a word ("ghbdtn^") goes with the word below.
+        var punctStart = items.count
+        while punctStart > 0, !items[punctStart - 1].isWord, items[punctStart - 1].text != " " { punctStart -= 1 }
+        let standalone = punctStart < items.count && (punctStart == 0 || items[punctStart - 1].text == " ")
+        if standalone, count == 1 {
+            let t: LayoutKind = items[punctStart].layout == .ru ? latinTarget : .ru
+            let region = punctStart..<items.count
+            let oldCount = items[region].map(\.text).joined().count
+            var newText = ""
+            for i in region {
+                let r = layouts[t].character(for: items[i].stroke)
+                items[i].text = r.isEmpty ? items[i].text : r
+                items[i].layout = t
+                items[i].settled = true
+                newText += items[i].text
             }
+            Typist.post(Typist.replacementEvents(deleting: oldCount, typing: newText), proxy: proxy)
+            switchLayout(to: t)
+            // A second press converts them back.
+            lastAction = .none
+            return
+        }
+        guard !words.isEmpty else {
             if count == 1 { Task { await self.transformSelection(caseOnly: false) } }
             return
         }
